@@ -1,0 +1,5 @@
+[
+{"id":"a1","provider":"AWS","time":"2026-12-26T08:15:00Z","actor":"training","action":"StopLogging","resource":"lab-trail","outcome":"Success"},
+{"id":"a2","provider":"Azure","time":"2026-12-26T08:17:00Z","actor":"training","action":"Microsoft.Authorization/roleAssignments/write","resource":"lab-group","outcome":"Succeeded"},
+{"id":"a3","provider":"Cloudflare","time":"2026-12-26T08:22:00Z","actor":"192.0.2.1","action":"block","resource":"lab.example","outcome":"Blocked"}
+]

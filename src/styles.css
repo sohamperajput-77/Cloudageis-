@@ -1,0 +1,204 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-critical: var(--critical);
+  --color-high: var(--high);
+  --color-medium: var(--medium);
+  --color-low: var(--low);
+  --color-glow: var(--glow);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.16 0.025 255);
+  --foreground: oklch(0.94 0.01 240);
+  --card: oklch(0.2 0.028 255);
+  --card-foreground: oklch(0.94 0.01 240);
+  --popover: oklch(0.2 0.028 255);
+  --popover-foreground: oklch(0.94 0.01 240);
+  --primary: oklch(0.82 0.14 200);
+  --primary-foreground: oklch(0.16 0.03 255);
+  --secondary: oklch(0.26 0.03 255);
+  --secondary-foreground: oklch(0.94 0.01 240);
+  --muted: oklch(0.24 0.025 255);
+  --muted-foreground: oklch(0.68 0.03 245);
+  --accent: oklch(0.6 0.16 275);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.64 0.22 25);
+  --destructive-foreground: oklch(0.97 0 0);
+  --border: oklch(0.3 0.03 255);
+  --input: oklch(0.3 0.03 255);
+  --ring: oklch(0.82 0.14 200);
+  --glow: oklch(0.82 0.14 200 / 25%);
+  --critical: oklch(0.64 0.23 22);
+  --high: oklch(0.74 0.17 55);
+  --medium: oklch(0.85 0.15 95);
+  --low: oklch(0.75 0.14 160);
+  --chart-1: oklch(0.82 0.14 200);
+  --chart-2: oklch(0.6 0.16 275);
+  --chart-3: oklch(0.74 0.17 55);
+  --chart-4: oklch(0.64 0.23 22);
+  --chart-5: oklch(0.75 0.14 160);
+  --sidebar: oklch(0.13 0.022 255);
+  --sidebar-foreground: oklch(0.85 0.02 240);
+  --sidebar-primary: oklch(0.82 0.14 200);
+  --sidebar-primary-foreground: oklch(0.16 0.03 255);
+  --sidebar-accent: oklch(0.22 0.03 255);
+  --sidebar-accent-foreground: oklch(0.94 0.01 240);
+  --sidebar-border: oklch(0.26 0.03 255);
+  --sidebar-ring: oklch(0.82 0.14 200);
+  --gradient-hero:
+    radial-gradient(ellipse at top, oklch(0.3 0.08 230 / 60%), transparent 60%),
+    radial-gradient(
+      ellipse at bottom right,
+      oklch(0.35 0.12 280 / 35%),
+      transparent 55%
+    );
+  --shadow-glow: 0 0 0 1px var(--border), 0 10px 40px -12px var(--glow);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+@utility panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-glow);
+}
+
+@utility bg-hero {
+  background-image: var(--gradient-hero);
+}
+
+@utility grid-bg {
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Viva edition: restrained navy / teal tokens; all UI uses semantic colors. */
+:root {
+  --radius: 0.65rem;
+  --primary: oklch(0.81 0.12 181);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.68 0.12 255);
+  --chart-3: oklch(0.75 0.12 65);
+  --accent: oklch(0.29 0.035 230);
+  --accent-foreground: var(--foreground);
+  --shadow-glow: 0 3px 14px oklch(0.08 0.02 255 / 0.15);
+}
+:root.aegis-light {
+  --background: oklch(0.97 0.008 235);
+  --foreground: oklch(0.23 0.03 255);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.47 0.085 185);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.93 0.015 235);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.94 0.01 235);
+  --muted-foreground: oklch(0.47 0.025 255);
+  --accent: oklch(0.9 0.025 185);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.87 0.016 240);
+  --input: var(--border);
+  --sidebar: oklch(0.95 0.013 235);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-accent: var(--accent);
+  --critical: oklch(0.48 0.18 25);
+  --high: oklch(0.48 0.12 55);
+  --medium: oklch(0.47 0.095 85);
+  --low: oklch(0.43 0.1 155);
+  --chart-1: var(--primary);
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

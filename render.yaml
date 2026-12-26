@@ -1,0 +1,48 @@
+databases:
+  - name: cloudaegis-db
+    plan: basic-256mb
+    ipAllowList: []
+envVarGroups:
+  - name: cloudaegis-config
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+services:
+  - type: web
+    name: cloudaegis-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: cloudaegis-config
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cloudaegis-db
+          property: connectionString
+      - key: DATA_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+  - type: worker
+    name: cloudaegis-worker
+    runtime: docker
+    plan: starter
+    dockerCommand: python -m flask worker
+    envVars:
+      - fromGroup: cloudaegis-config
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cloudaegis-db
+          property: connectionString
+      - key: DATA_KEY
+        sync: false
+      - key: SERVICE_ROLE
+        value: worker
