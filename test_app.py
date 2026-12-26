@@ -231,3 +231,47 @@ def test_azure(monkeypatch):
         dict(tenant_id="t", client_id="c", client_secret="s", subscription_id="i"),
     )
     assert rows[0]["action"] == "read" and assets[0]["status"] == "Unknown"
+
+
+def test_terminal_login_recovery(monkeypatch, capsys):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    c = a.app.test_client()
+    pw = "abc12"
+    data = dict(email="local@example.org", password=pw)
+    assert (
+        post(
+            c,
+            "register",
+            name="Test",
+            email=data["email"],
+            password="1234567",
+            confirm="1234567",
+        ).status_code
+        == 400
+    )
+    assert "No account" in post(c, "login", **data).json["error"]
+    assert (
+        "terminal"
+        in post(c, "register", name="Test", confirm=pw, **data).json["message"]
+    )
+    old = capsys.readouterr().out.strip().split("=")[-1]
+    assert post(c, "login", **data).status_code == 403
+    fresh = capsys.readouterr().out.strip().split("=")[-1]
+    assert post(c, "verify", token=old).status_code == 400
+    assert post(c, "verify", token=fresh).status_code == 200
+    assert post(c, "login", **data).status_code == 200
+    post(c, "logout")
+    assert "terminal" in post(c, "forgot", email=data["email"]).json["message"]
+    reset = capsys.readouterr().out.strip().split("=")[-1]
+    assert post(c, "reset", password=pw + "2", token=reset).status_code == 200
+    assert post(c, "login", **data).status_code == 401
+    assert post(c, "login", email=data["email"], password=pw + "2").status_code == 200
+
+
+def test_old_local_password(capsys, monkeypatch):
+    c = signup(capsys, "retained")
+    post(c, "logout")
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    assert (
+        post(c, "login", email="retained@example.org", password=pw).status_code == 200
+    )

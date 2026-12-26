@@ -1,7 +1,8 @@
+import { normalize, extractRows } from "./exports";
 import Papa from "papaparse";
 import { analyze, ALERT_THRESHOLD } from "./lib/detection";
 
-export const FLASK_ENABLED = import.meta.env["VITE_FLASK_ENABLED"] === "true";
+export const FLASK_ENABLED = (import.meta.env["VITE_FLASK_ENABLED"] ?? (import.meta.env.MODE === "test" ? "false" : "true")) === "true";
 export const providers = ["AWS", "Azure", "Cloudflare"] as const;
 export type Provider = (typeof providers)[number];
 export const statuses = [
@@ -46,7 +47,15 @@ export interface Workspace {
     kind: string;
     status: string;
   }[];
-  connections: { id: string; provider: Provider; status: string }[];
+  connections: {
+    id: string;
+    provider: Provider;
+    status: string;
+    checked?: number;
+    accepted?: number;
+    duplicates?: number;
+    rejected?: number;
+  }[];
   sessions: { id: string; current: boolean }[];
   batches: {
     accepted: number;
@@ -233,19 +242,15 @@ export function importRecords(s: Workspace, records: unknown[]): Workspace {
   };
 }
 export function parseImport(text: string, json: boolean): unknown[] {
-  if (json) {
-    const records: unknown = JSON.parse(text);
-    if (!Array.isArray(records))
-      throw new Error("JSON must contain an array of event records.");
-    return records;
-  }
+  text = text.replace(/^\uFEFF/, "");
+  if (json) return extractRows(JSON.parse(text)).map(normalize);
   const parsed = Papa.parse<Record<string, string>>(text, {
     header: true,
     skipEmptyLines: true,
   });
   if (parsed.errors.length)
     throw new Error(parsed.errors[0]?.message ?? "Invalid CSV.");
-  return parsed.data;
+  return parsed.data.map(normalize);
 }
 export async function api(
   path: string,

@@ -1,6 +1,6 @@
 """Launch locally after installing requirements and building the web client."""
 
-import os, json, secrets, subprocess, sys
+import os, json, secrets, subprocess, sys, webbrowser, threading
 from pathlib import Path
 from cryptography.fernet import Fernet
 
@@ -26,11 +26,36 @@ if __name__ == "__main__":
         SMTP_HOST="",
     )
     subprocess.check_call([sys.executable, "-m", "flask", "db", "upgrade"])
-    job = subprocess.Popen([sys.executable, "-m", "flask", "worker"])
-    try:
-        from app import app
+    from app import app, work, db
+    from werkzeug.serving import make_server
 
-        app.run(host="127.0.0.1", port=5000)
+    app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"]
+    server = make_server("127.0.0.1", 5000, app, threaded=True)
+    stop = threading.Event()
+
+    def monitor():
+        while not stop.is_set():
+            with app.app_context():
+                try:
+                    work()
+                except Exception as error:
+                    app.logger.error("Sync failed: %s", type(error).__name__)
+                finally:
+                    db.session.remove()
+            stop.wait(15)
+
+    threading.Thread(target=monitor, daemon=True).start()
+    print("CloudAegis is running at http://127.0.0.1:5000", flush=True)
+    print(
+        "Verification and reset links appear here. Keep this terminal private.",
+        flush=True,
+    )
+    if not os.environ.get("CLOUDAEGIS_NO_BROWSER"):
+        threading.Thread(
+            target=webbrowser.open, args=(os.environ["PUBLIC_URL"],), daemon=True
+        ).start()
+    try:
+        server.serve_forever()
     finally:
-        job.terminate()
-        job.wait()
+        stop.set()
+        server.server_close()

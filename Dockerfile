@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS client
 WORKDIR /build
 COPY package*.json ./
 RUN npm ci
-COPY .env.production index.html vite.config.ts tsconfig.json ./
+COPY index.html vite.config.ts tsconfig.json ./
 COPY public public
 COPY src src
 RUN npm run build

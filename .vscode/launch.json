@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "CloudAegis: Debug Flask",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/local.py",
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "CloudAegis: Setup",
+      "console": "integratedTerminal",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "windows": { "python": "${workspaceFolder}\\.venv\\Scripts\\python.exe" },
+      "justMyCode": true
+    }
+  ]
+}

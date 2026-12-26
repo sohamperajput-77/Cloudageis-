@@ -80,3 +80,33 @@ describe("Isolated viva rules", () => {
     ).toBeNull();
   });
 });
+it("converts native exports without saving unrelated fields", () => {
+  const parse = (x: unknown) => parseImport(JSON.stringify(x), true)[0];
+  expect(
+    parse({
+      Records: [{ eventName: "StopLogging", eventID: "1", secret: "ignore" }],
+    }),
+  ).toMatchObject({ provider: "AWS", action: "StopLogging" });
+  expect(
+    parse({
+      value: [
+        { operationName: { value: "read" }, status: { value: "Succeeded" } },
+      ],
+    }),
+  ).toMatchObject({ provider: "Azure", action: "read", outcome: "Succeeded" });
+  expect(
+    parse({
+      data: {
+        viewer: {
+          zones: [
+            {
+              firewallEventsAdaptive: [
+                { rayName: "1", action: "block", datetime: 1700000000 },
+              ],
+            },
+          ],
+        },
+      },
+    }),
+  ).toMatchObject({ provider: "Cloudflare", time: "2023-11-14T22:13:20.000Z" });
+});

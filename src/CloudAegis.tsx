@@ -1,4 +1,5 @@
 "use client";
+import { normalize } from "./exports";
 import { useEffect, useState, type FormEvent } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import {
@@ -208,7 +209,13 @@ export default function CloudAegis() {
   const [provider, setProvider] = useState("All providers");
   const [severity, setSeverity] = useState("All severities");
   const [status, setStatus] = useState("All statuses");
-  const [form, setForm] = useState<string | null>(null);
+  const [form, changeForm] = useState<string | null>(null);
+  const [shortLocal, setShortLocal] = useState(false);
+  const [notice, setNotice] = useState("");
+  function setForm(value: string | null) {
+    setNotice("");
+    changeForm(value);
+  }
   const [selected, setSelected] = useState<AlertRecord | null>(null);
   const [note, setNote] = useState("");
   const [nextStatus, setNextStatus] = useState<Status>("Investigating");
@@ -231,7 +238,9 @@ export default function CloudAegis() {
       toast.success(String(r["message"] ?? "Request completed."));
       return r;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Request failed.");
+      const msg = e instanceof Error ? e.message : "Request failed.";
+      if (form) setNotice(msg);
+      toast.error(msg);
       return null;
     } finally {
       setBusy(false);
@@ -240,6 +249,9 @@ export default function CloudAegis() {
   useEffect(() => {
     setReady(true);
     if (!FLASK_ENABLED) return;
+    void api("health")
+      .then((h) => setShortLocal(h.localPasswords === true))
+      .catch(() => {});
     const params = new URLSearchParams(window.location.search);
     const verify = params.get("verify");
     const reset = params.get("reset");
@@ -248,7 +260,10 @@ export default function CloudAegis() {
       setForm("reset");
     } else if (verify) {
       void perform("verify", { token: verify }, false).then((r) => {
-        if (r) window.history.replaceState({}, "", "/");
+        if (r) {
+          window.history.replaceState({}, "", "/");
+          setNotice("Account verified. Please sign in.");
+        }
       });
     } else {
       void api("state")
@@ -263,6 +278,34 @@ export default function CloudAegis() {
     document.documentElement.classList.toggle("aegis-light", light);
     return () => document.documentElement.classList.remove("aegis-light");
   }, [light]);
+  const polling =
+    !busy && workspace && !workspace.demo && workspace.connections.length > 0;
+  const pendingSync = workspace?.connections.some((c) =>
+    ["Queued", "Running"].includes(c.status),
+  );
+  useEffect(() => {
+    if (!polling || !workspace) return;
+    const active = workspace;
+    let cancelled = false;
+    const timer = window.setTimeout(
+      async () => {
+        if (cancelled) return;
+        try {
+          const next = asWorkspace(await api("state"));
+          if (!cancelled && next.email === active.email)
+            setWorkspace((old) => (old === active ? next : old));
+        } catch {
+          if (!cancelled)
+            toast.error("Could not refresh. Reload to check your session.");
+        }
+      },
+      pendingSync ? 5000 : 60000,
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [workspace, polling, pendingSync]);
   const demo = () => {
     setWorkspace(createDemo());
     setTab("Overview");
@@ -282,6 +325,7 @@ export default function CloudAegis() {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!form) return;
+    setNotice("");
     const values = Object.fromEntries(
       new FormData(e.currentTarget).entries(),
     ) as Record<string, string>;
@@ -297,6 +341,14 @@ export default function CloudAegis() {
       toast.error("Personal accounts are disabled. Use Try Live Demo.");
       return;
     }
+    if (
+      shortLocal &&
+      (form === "register" || form === "reset") &&
+      Array.from(values.password ?? "").length > 6
+    ) {
+      setNotice("Use up to 6 characters for a local password.");
+      return;
+    }
     if (form === "register" && values["password"] !== values["confirm"]) {
       toast.error("Passwords must match.");
       return;
@@ -310,6 +362,19 @@ export default function CloudAegis() {
       ["login", "profile", "mfa", "connect"].includes(form),
     );
     if (r) {
+      if (["register", "forgot", "reset"].includes(form)) {
+        if (form === "reset") {
+          window.history.replaceState({}, "", "/");
+          setToken("");
+        }
+        setForm("login");
+        setNotice(
+          form === "reset"
+            ? "Password changed. Sign in with your new password."
+            : String(r.message),
+        );
+        return;
+      }
       if (form === "mfa-start") {
         setSecret(String(r["secret"] ?? ""));
         setForm("mfa");
@@ -376,10 +441,21 @@ export default function CloudAegis() {
     try {
       if (file.size > 1900000)
         throw new Error("Choose a file smaller than 1.9 MB.");
-      const records = parseImport(
-        await file.text(),
-        file.name.toLowerCase().endsWith(".json"),
-      );
+      const content = await file.text();
+      const records = /\.(jsonl|ndjson)$/i.test(file.name)
+        ? content
+            .split(/\r?\n/)
+            .filter((x) => x.trim())
+            .map((line) => {
+              try {
+                return normalize(JSON.parse(line));
+              } catch {
+                return null;
+              }
+            })
+        : parseImport(content, /\.json$/i.test(file.name));
+      if (!records.length || records.length > 1000)
+        throw new Error("Select 1 to 1,000 records per import.");
       if (workspace.demo) {
         const result = importRecords(workspace, records);
         setWorkspace(result);
@@ -387,7 +463,16 @@ export default function CloudAegis() {
           `Import complete: ${result.batches[0]?.accepted} accepted, ${result.batches[0]?.rejected} rejected, ${result.batches[0]?.duplicates} duplicates.`,
         );
       } else {
-        await perform("import", { records });
+        const result = await perform("import", { records });
+        if (result)
+          toast.info(
+            result.accepted +
+              " new · " +
+              result.duplicates +
+              " duplicates · " +
+              result.rejected +
+              " rejected",
+          );
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Import failed.");
@@ -749,7 +834,7 @@ export default function CloudAegis() {
                 <div className="m-4 rounded-lg border border-primary/20 bg-primary/5 p-4">
                   <div className="flex items-center gap-2 text-xs text-primary">
                     <ShieldCheck className="h-4 w-4" />
-                    {workspace.demo ? "Isolated demo" : "Flask workspace"}
+                    {workspace.demo ? "Isolated demo" : "Personal workspace"}
                   </div>
                   <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
                     {workspace.demo
@@ -805,7 +890,7 @@ export default function CloudAegis() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="hidden rounded border border-primary/30 bg-primary/5 px-2 py-1 font-mono text-[10px] text-primary sm:block">
-                    {workspace.demo ? "DEMO MODE" : "FLASK"}
+                    {workspace.demo ? "DEMO MODE" : "PERSONAL"}
                   </span>
                   <Button
                     variant="ghost"
@@ -868,7 +953,7 @@ export default function CloudAegis() {
                   <span>
                     {workspace.demo
                       ? "Demo environment — all activity is synthetic, kept in memory and cleared on reload. No real cloud access."
-                      : "Flask workspace — requests use your same-origin server session."}
+                      : "Connect a provider or import an export under Log collection. Scans run automatically when events arrive."}
                   </span>
                 </div>
                 {busy && (
@@ -1108,7 +1193,9 @@ export default function CloudAegis() {
                             Cloud event stream
                           </h2>
                           <p className="mt-2 text-xs text-muted-foreground">
-                            CSV / JSON fields: id, provider, time (ISO), action,
+                            AWS CloudTrail, Azure Activity Log or Cloudflare
+                            firewall exports. Up to 1,000 records, 1.9 MB.
+                            Normalized fields: id, provider, time (ISO), action,
                             actor, resource, outcome, raw (optional).
                           </p>
                         </div>
@@ -1119,7 +1206,7 @@ export default function CloudAegis() {
                             <input
                               aria-label="Import event file"
                               type="file"
-                              accept=".csv,.json"
+                              accept=".csv,.json,.jsonl,.ndjson"
                               className="sr-only"
                               disabled={busy}
                               onChange={(e) => {
@@ -1267,13 +1354,35 @@ export default function CloudAegis() {
                             <p className="my-4 text-xs leading-6 text-muted-foreground">
                               {workspace.demo
                                 ? "Synthetic collector. No provider credentials are stored or transmitted."
-                                : "Managed by your Flask integration."}
+                                : "Read-only · Checks the previous hour every 15 minutes."}
                             </p>
+                            {c.checked && (
+                              <p className="mb-3 text-xs">
+                                Last attempt{" "}
+                                {new Date(c.checked * 1000).toLocaleString()}
+                                <br />
+                                {c.status === "Failed"
+                                  ? "Check credentials, region, and read permissions before retrying."
+                                  : c.status === "Synced"
+                                    ? [
+                                        c.accepted ?? 0,
+                                        "new ·",
+                                        c.duplicates ?? 0,
+                                        "duplicates ·",
+                                        c.rejected ?? 0,
+                                        "rejected",
+                                      ].join(" ")
+                                    : ""}
+                              </p>
+                            )}
                             <div className="flex gap-2">
                               <Button
                                 variant="outline"
                                 size="sm"
-                                disabled={busy}
+                                disabled={
+                                  busy ||
+                                  ["Queued", "Running"].includes(c.status)
+                                }
                                 onClick={async () => {
                                   if (workspace.demo) await simulate();
                                   else await perform("sync", { id: c.id });
@@ -1474,7 +1583,9 @@ export default function CloudAegis() {
               <DialogTitle>{titles[form ?? ""] ?? "Account"}</DialogTitle>
               <DialogDescription>
                 {FLASK_ENABLED
-                  ? "Personal account actions are handled by your Flask server."
+                  ? shortLocal
+                    ? "New local passwords can have up to 6 characters. Verification and reset links appear in your VS Code terminal."
+                    : "Use at least 12 characters for a new password."
                   : "Personal accounts are disabled until VITE_FLASK_ENABLED=true and your same-origin Flask server is running."}
               </DialogDescription>
             </DialogHeader>
@@ -1495,7 +1606,24 @@ export default function CloudAegis() {
                 <code className="mt-2 block break-all">{secret}</code>
               </div>
             )}
-            <form onSubmit={submit} className="space-y-4">
+            {notice && (
+              <p
+                role="status"
+                className="rounded-md border border-primary/40 bg-primary/10 p-3 text-sm"
+              >
+                {notice}
+              </p>
+            )}
+            <form key={form} onSubmit={submit} className="space-y-4">
+              {form === "connect" && (
+                <p className="text-sm text-muted-foreground">
+                  {connectProvider === "AWS"
+                    ? "Use a read-only role with CloudTrail LookupEvents and Bedrock ListAgents. Copy the external ID below into the role trust policy. The worker needs AWS credentials to assume that role."
+                    : connectProvider === "Azure"
+                      ? "Use a service principal authorized to read Activity Logs and resources in the selected subscription."
+                      : "Use a zone-scoped token with Zone Analytics Read. Never use your global API key."}
+                </p>
+              )}
               {form === "connect" && (
                 <Filter
                   label="Cloud provider"
@@ -1555,7 +1683,9 @@ export default function CloudAegis() {
                     required={!(k === "code" && form === "login")}
                     disabled={!FLASK_ENABLED && form !== "login"}
                     minLength={
-                      ["password", "confirm"].includes(k) && form !== "login"
+                      ["password", "confirm"].includes(k) &&
+                      (form === "register" || form === "reset") &&
+                      !shortLocal
                         ? 12
                         : undefined
                     }

@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CloudAegis: Start",
+      "type": "process",
+      "command": "python3",
+      "args": ["setup_local.py"],
+      "windows": {
+        "command": "cmd.exe",
+        "args": ["/d", "/c", "Start-CloudAegis.cmd"]
+      },
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "CloudAegis: Setup",
+      "type": "process",
+      "command": "python3",
+      "args": ["setup_local.py", "--setup"],
+      "windows": {
+        "command": "cmd.exe",
+        "args": ["/d", "/c", "Start-CloudAegis.cmd", "--setup"]
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CloudAegis: Rebuild UI",
+      "type": "shell",
+      "command": "npm ci && npm run build",
+      "windows": {
+        "options": {
+          "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] }
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "CloudAegis: Live UI",
+      "type": "npm",
+      "script": "dev",
+      "problemMatcher": []
+    }
+  ]
+}

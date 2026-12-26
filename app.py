@@ -226,7 +226,7 @@ def assets(path):
 @app.get("/api/health")
 def health():
     db.session.execute(db.select(User.id).limit(1))
-    return {"ok": True}
+    return {"ok": True, "localPasswords": terminal_mode()}
 
 
 def start(u):
@@ -234,6 +234,24 @@ def start(u):
     session.update(u=u.id, s=secrets.token_urlsafe())
     add(u.id, "sessions", {}, key=digest(session["s"]))
     return ok("Signed in")
+
+
+def terminal_mode():
+    return (
+        not prod
+        and not env.get("SMTP_HOST")
+        and env.get("ENVIRONMENT") == "development"
+        and request.remote_addr in ("127.0.0.1", "::1")
+    )
+
+
+def new_password():
+    password = field("password")
+    if terminal_mode():
+        require(len(password) <= 6, "Use up to 6 characters for a local password.")
+    else:
+        require(len(password) >= 12, "Use at least 12 characters.")
+    return password
 
 
 def mail(u, kind):
@@ -271,9 +289,15 @@ def lookup():
 @lim.limit("8/minute")
 def register():
     email, u = lookup()
-    pw = field("password", 12)
+    pw = new_password()
     require(pw == field("confirm"), "Passwords differ")
     require(email != "demo@cloudaegis.example")
+    if u and terminal_mode():
+        require(
+            False,
+            "This account already exists here. Sign in or use Forgot password.",
+            409,
+        )
     if not u:
         u = User(
             email=email, name=field("name", 1, 80), password=generate_password_hash(pw)
@@ -281,6 +305,10 @@ def register():
         db.session.add(u)
         db.session.flush()
         mail(u, "verify")
+    if terminal_mode():
+        return ok(
+            "Open the verification link in your VS Code terminal, then sign in. No email was sent."
+        )
     return ok("Check email if eligible")
 
 
@@ -288,8 +316,18 @@ def register():
 @lim.limit("5/minute")
 def forgot():
     _, u = lookup()
+    if terminal_mode():
+        require(
+            u and not u.demo,
+            "No personal account found in this local database. Check the project folder or register.",
+            404,
+        )
     if u and not u.demo:
         mail(u, "reset")
+    if terminal_mode():
+        return ok(
+            "Open the reset link in the VS Code terminal within 30 minutes. No email was sent."
+        )
     return ok("Check email if eligible")
 
 
@@ -307,7 +345,7 @@ def verify():
     u = db.session.get(User, t.owner)
     u.verified = True
     if kind == "reset":
-        u.password = generate_password_hash(field("password", 12))
+        u.password = generate_password_hash(new_password())
         items(u.id, "sessions").delete()
         u.pending = None
     items(u.id, kind).delete()
@@ -331,12 +369,35 @@ def login():
     pw = field("password")
     if email == "demo@cloudaegis.example" and pw == "CloudDemo!2026":
         return demo()
-    require(
-        u and not u.demo and u.verified and check_password_hash(u.password, pw),
-        "Check credentials and email verification",
-        401,
-    )
+    if terminal_mode():
+        require(
+            u and not u.demo,
+            "No account here. Start the original project folder or register in this copy.",
+            401,
+        )
+        require(
+            check_password_hash(u.password, pw),
+            "Password incorrect. Use Forgot password to get a reset link in your VS Code terminal.",
+            401,
+        )
+        if not u.verified:
+            mail(u, "verify")
+            db.session.commit()
+            return {
+                "error": "Verification required. Open the latest ?verify= link in your VS Code terminal, then sign in. It expires in 30 minutes."
+            }, 403
+    else:
+        require(
+            u and not u.demo and u.verified and check_password_hash(u.password, pw),
+            "Check credentials and email verification",
+            401,
+        )
     if u.otp:
+        require(
+            g.body.get("code"),
+            "Enter the six-digit code from your authenticator app.",
+            401,
+        )
         u = User.query.filter_by(id=u.id).with_for_update().populate_existing().one()
         otp(u, u.otp)
     return start(u)
@@ -837,11 +898,18 @@ def work():
             row = items(user, "connections").filter_by(id=cid).first()
             if not row:
                 continue
-            ingest(user, records, cid)
+            counts = ingest(user, records, cid)
             items(user, "inventory").filter(Item.key.startswith(cid)).delete()
             for asset in inventory:
                 add(user, "inventory", dict(provider=p, **asset), key=cid + uid())
-            row.data = dict(provider=p, status="Synced", checked=now())
+            row.data = dict(
+                provider=p,
+                status="Synced",
+                checked=now(),
+                accepted=counts["accepted"],
+                duplicates=counts["duplicates"],
+                rejected=counts["rejected"],
+            )
             db.session.commit()
         except Exception as exc:
             db.session.rollback()

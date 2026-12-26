@@ -1,18 +1,36 @@
-# CloudAegis
+# CloudAegis for VS Code
 
-Intelligent Multi-Cloud Security Monitoring, Threat Detection, Risk Assessment and Incident Response Platform
+CloudAegis is a local cloud security monitoring project built with React, TypeScript, Flask and SQLite. It imports AWS, Azure and Cloudflare events, applies explainable detection rules and exports PDF incident reports.
 
-[Public viva demo](https://cloudaegis-security-center.lovable.app) · Choose Try Live Demo or use demo@cloudaegis.example and CloudDemo!2026. Only use synthetic records. Browser memory resets on reload. The public deployment and this integrated build are separate. The public preview uses illustrative weighted rules and groups records by position. The packaged overview uses hourly UTC windows.
+## First run from GitHub
 
-## Windows PowerShell quick start
+Open the repository root in VS Code. Install Python 3.12 and Node.js 24, then run these commands in the integrated terminal before using the launcher.
 
-Install Python 3.12 and Node 24 with npm. Extract this folder and open a terminal inside it. The archive includes the tested web build.
+```sh
+npm ci
+npm run build
+```
 
-    python -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe local.py
+This creates the frontend in `dist/`. The repository contains only synthetic examples. Keep real cloud exports outside the repository. Never commit the instance directory or credentials. The short local password policy is for isolated development only. Use synthetic or sanitized input for demonstrations.
 
-On Linux or macOS use .venv/bin/python instead. Visit http://127.0.0.1:5000 and keep the terminal running. For a fresh Git checkout or after UI changes run npm ci and npm run build first. npm run dev alone is for demo UI development. Stop with Ctrl+C. The launcher migrates SQLite, persists random development keys under instance and starts one worker. Keep this directory private and backed up with the database. The local server prints verification and recovery links to the terminal instead of sending mail. Never expose this mode publicly.
+## Start on Windows
+
+1. Install Python 3.12 with the Python launcher. Allow internet access on first launch for pip.
+2. Press Ctrl+Shift+B to run the default CloudAegis task. Alternatively double-click Start-CloudAegis.cmd. Use one method at a time.
+3. Wait for the browser to open http://127.0.0.1:5000. Keep the terminal running. Ctrl+C stops the app and the collector.
+4. Try Live Demo uses only synthetic data. For a private workspace click Create account and choose a local password of up to 6 characters (use only for local testing). Open the verification link printed in the VS Code terminal, then sign in. Recovery links also appear there. Never share terminal screenshots containing links.
+5. Open Log collection and import sample.json or your own authorized AWS CloudTrail, Azure Activity Log or Cloudflare firewall export. Use JSON, JSONL, CSV or normalized rows. Limit each file to 1,000 records and 1.9 MB. Use timestamps with UTC offsets. Normalized rows may include raw data, so remove secrets first. Native exports are reduced to the fields needed for analysis. Review Threat detection, Incident response and Reports.
+6. For read-only API collection go to Agents & connections and select Connect provider. Provision permissions first using the instructions below. The server polls the queue every 15 seconds. A successful run shows new and duplicate counts. Manual Sync now queues an immediate retry.
+
+The launch script creates .venv automatically. If installation fails, check your Python version with py -3.12 -V, then run .\Start-CloudAegis.cmd --repair from the VS Code terminal. Stop any earlier copy using port 5000. On macOS or Linux run python3 setup_local.py.
+
+## Edit in VS Code
+
+- After the initial build, the launcher serves the compiled frontend without starting Node.
+- For Python debugging install the recommended Microsoft Python and Python Debugger extensions and press F5 instead of Ctrl+Shift+B. Backend changes require restarting. The API is in app.py and cloud readers in clouds.py.
+- For UI edits install Node 24. Run Terminal > Run Task > CloudAegis: Rebuild UI to install dependencies and rebuild dist. Run this task before starting a fresh source checkout without dist. Edit src/CloudAegis.tsx and src/exports.ts. For live changes run the default task, then CloudAegis: Live UI in a second terminal and use the Vite URL. Verification links open the Flask URL. Rebuild to update the version served by Flask.
+- Keep instance private. It contains SQLite data and encryption keys. Only move this folder between compatible versions when the app is stopped and backed up. Do not copy an old .venv.
+- This is a local development server. Other Internet users cannot reach it. Do not expose it via a public tunnel. Hosted deployment requires production email, secrets, a database, HTTPS and a separate worker.
 
 ## Five-minute demonstration
 
@@ -24,7 +42,7 @@ On Linux or macOS use .venv/bin/python instead. Visit http://127.0.0.1:5000 and 
 
 ## Architecture and limits
 
-React + Vite + Tailwind + shadcn/ui call same-origin Flask endpoints. SQLAlchemy stores accounts and owner-scoped versioned records. Flask-Migrate manages SQLite and PostgreSQL schemas. A single polling worker reads queued connections every 15 seconds and retries snapshots after 15 minutes. Refresh after syncing. Removing a connection removes its encrypted configuration and inventory. Historical events remain until account deletion. ReportLab renders authenticated PDFs. The demo uses jsPDF. Server demo sessions created via POST /api/demo expire after one hour.
+React + Vite + Tailwind + shadcn/ui call same-origin Flask endpoints. SQLAlchemy stores accounts and owner-scoped versioned records. Flask-Migrate manages SQLite and PostgreSQL schemas. A single polling worker reads queued connections every 15 seconds and retries snapshots after 15 minutes. The dashboard refreshes after syncing. Removing a connection removes its encrypted configuration and inventory. Historical events remain until account deletion. ReportLab renders authenticated PDFs. The demo uses jsPDF. Server demo sessions created via POST /api/demo expire after one hour.
 
 The Flask engine checks four versioned single-event rules. Audit changes score 95, permission changes 80, edge actions 50 and failed console login 25. Scores prioritize review and do not measure compromise probability. A blocked request may indicate a successful defense. No automated remediation is performed. Each event and rule version produces at most one alert. Rules and run counts are in GET /api/state. The UI returns up to 500 rows per category. The report endpoint accepts severity and status query parameters. Browser filters do not automatically change the report. Repeated-failure correlation, rule toggles and complete pagination are future work.
 
@@ -47,4 +65,4 @@ This is an academic implementation. Complete independent security review and san
 
 ## Verified locally
 
-Seven Python tests including provider fixtures, six frontend tests and the Chromium workflow passed. The browser test covers registration, verification, login, file import, incident update, PDF download, logout and a 390 px demo layout check. SQLite upgrade and TypeScript production build passed. Vite warned about a large main bundle. Live provider authorization, SMTP delivery, Docker hosting and managed PostgreSQL still require verification.
+Nine Python tests including provider fixtures, seven frontend tests and the Chromium workflow passed. The browser test on Linux covers registration, verification, login, file import, incident update, PDF download, logout and a 390 px demo layout check. SQLite upgrade and TypeScript production build passed. Windows-specific launch commands have not been executed on Windows. Vite warned about a large main bundle. Live provider authorization, SMTP delivery, Docker hosting and managed PostgreSQL still require verification.

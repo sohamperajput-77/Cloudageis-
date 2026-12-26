@@ -10,7 +10,8 @@ with tempfile.TemporaryDirectory() as d:
         SECRET_KEY=os.urandom(24).hex(),
         DATA_KEY=Fernet.generate_key().decode(),
         DATABASE_URL="sqlite:///" + d + "/browser.db",
-        ENVIRONMENT="testing",
+        ENVIRONMENT="development",
+        SMTP_HOST="",
     )
     import app as a
 
@@ -42,12 +43,16 @@ with tempfile.TemporaryDirectory() as d:
             for k, v in values.items():
                 page.locator("#account-" + k).fill(v)
             click("Continue")
-            page.get_by_role("dialog").wait_for(state="hidden")
+            if "name" not in values:
+                page.get_by_role("dialog").wait_for(state="hidden")
+            else:
+                page.get_by_text("Analyst sign in", exact=True).wait_for()
 
         page.goto(base)
         click("Create account")
-        user = dict(email="smoke@example.org", password="testing-only-pass")
+        user = dict(email="smoke@example.org", password="abc123")
         submit(name="Test", confirm=user["password"], **user)
+        page.get_by_role("dialog").get_by_role("button", name="Close").click()
         page.goto(base + "/?verify=" + mailbox.pop())
         page.wait_for_url(base + "/")
         click("Sign in")
