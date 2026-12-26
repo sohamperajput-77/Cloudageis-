@@ -1,0 +1,10 @@
+instance/
+.env
+.env.local
+__pycache__/
+*.db
+.venv/
+node_modules/
+dist/
+.pytest_cache/
+.codex/
